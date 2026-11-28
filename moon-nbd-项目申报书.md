@@ -22,7 +22,7 @@
 | 旧式握手和废弃选项 | 未实现旧式握手 | 未实现旧式握手 | 检查历史兼容及规范允许的拒绝路径 |
 
 **预期验收产物与实施安排**
-- 交付 MoonBit 库、CLI、中文 README、示例、测试和 GitHub Actions；模块 `xlyyyyyy112/moon-nbd@0.1.1` 已发布至 Mooncakes。
+- 交付 MoonBit 库、CLI、中文 README、示例、测试和 GitHub Actions。复审修订对应 Mooncakes 模块 `xlyyyyyy112/moon-nbd@0.1.2`。
 - 当前有 6 项 QEMU 互操作脚本，覆盖两个方向、普通及稀疏导出和 4 GiB 以上偏移。后续把矩阵中待做项的双向成功、错误和能力降级用例纳入 CI。
 - [详细功能矩阵](docs/功能矩阵.md)记录当前后端差异和复现入口。
 

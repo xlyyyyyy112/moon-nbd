@@ -11,7 +11,7 @@
 
 name = "xlyyyyyy112/moon-nbd"
 
-version = "0.1.1"
+version = "0.1.2"
 
 readme = "README.mbt.md"
 
@@ -26,5 +26,5 @@ preferred_target = "native"
 description = "A MoonBit Network Block Device client"
 
 import {
-  "moonbitlang/async@0.22.1",
+  "moonbitlang/async@0.22.11",
 }
