@@ -7,11 +7,7 @@ priv struct ExportInfo {
 }
 
 ///|
-async fn send_option(
-  tcp : @socket.Tcp,
-  option : UInt32,
-  payload : Bytes,
-) -> Unit {
+async fn send_option(tcp : Wire, option : UInt32, payload : Bytes) -> Unit {
   let out : Array[Byte] = []
   put64(out, 0x49484156454f5054UL)
   put32(out, option)
@@ -24,7 +20,7 @@ async fn send_option(
 
 ///|
 async fn legacy_export(
-  tcp : @socket.Tcp,
+  tcp : Wire,
   name : Bytes,
   no_zeroes : Bool,
 ) -> ExportInfo {
@@ -38,11 +34,7 @@ async fn legacy_export(
 }
 
 ///|
-async fn negotiate_go(
-  tcp : @socket.Tcp,
-  name : Bytes,
-  no_zeroes : Bool,
-) -> ExportInfo {
+async fn negotiate_go(tcp : Wire, name : Bytes, no_zeroes : Bool) -> ExportInfo {
   let body : Array[Byte] = []
   put32(body, name.length().reinterpret_as_uint())
   for b in name {

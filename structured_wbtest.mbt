@@ -58,7 +58,7 @@ async test "structured read reassembles out-of-order data and hole" {
     },
     tcp => {
       assert_eq(
-        read_structured(tcp, tcp.read_exactly(16), 42UL, 100UL, 4),
+        read_structured(Wire::new(tcp), tcp.read_exactly(16), 42UL, 100UL, 4),
         b"\x00\x00cd",
       )
     },
@@ -80,7 +80,9 @@ async test "structured read rejects overlapping chunks" {
       structured_chunk(tcp, 1U, 1U, 1UL, Bytes::from_array(second))
     },
     tcp => {
-      try read_structured(tcp, tcp.read_exactly(16), 1UL, 0UL, 2) catch {
+      try
+        read_structured(Wire::new(tcp), tcp.read_exactly(16), 1UL, 0UL, 2)
+      catch {
         Protocol(_) => ()
         e => raise e
       } noraise {
@@ -93,7 +95,9 @@ async test "structured read rejects overlapping chunks" {
 ///|
 async test "structured read rejects incomplete success" {
   structured_test_peer(tcp => structured_chunk(tcp, 0U, 1U, 3UL, b""), tcp => {
-    try read_structured(tcp, tcp.read_exactly(16), 3UL, 0UL, 10) catch {
+    try
+      read_structured(Wire::new(tcp), tcp.read_exactly(16), 3UL, 0UL, 10)
+    catch {
       Protocol(_) => ()
       e => raise e
     } noraise {

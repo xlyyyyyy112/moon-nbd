@@ -42,8 +42,8 @@ fn get64(b : Bytes, at : Int32) -> UInt64 {
 
 ///|
 pub struct Client {
-  priv tcp : @socket.Tcp
-  size : UInt64
+  priv tcp : Wire
+  mut size : UInt64
   flags : UInt32
   /// Minimum alignment advertised by the server, in bytes.
   min_block : UInt32
@@ -65,6 +65,7 @@ pub async fn Client::connect(
   structured~ : Bool = false,
   allocation~ : Bool = false,
   timeout_ms~ : Int32 = 30000,
+  tls? : ClientTlsConfig,
 ) -> Client {
   if port < 1 ||
     port > 65535 ||
@@ -74,7 +75,9 @@ pub async fn Client::connect(
     raise InvalidArgument("invalid port or export name")
   }
   @async.with_timeout(timeout_ms, () => {
-    connect_inner(host, port, export_name, structured, allocation, timeout_ms)
+    connect_inner(
+      host, port, export_name, structured, allocation, timeout_ms, tls,
+    )
   })
 }
 
@@ -86,10 +89,15 @@ async fn connect_inner(
   structured : Bool,
   allocation : Bool,
   timeout_ms : Int32,
+  tls : ClientTlsConfig?,
 ) -> Client {
-  let tcp = @socket.Tcp::connect_to_host(host, port~)
+  let socket = @socket.Tcp::connect_to_host(host, port~)
+  let tcp = Wire::new(socket)
   errdefer tcp.close()
-  let no_zeroes = client_handshake(tcp)
+  let no_zeroes = client_handshake(socket)
+  if tls is Some(config) {
+    tcp.upgrade_client(host, config)
+  }
   if structured {
     negotiate_structured(tcp)
   }
@@ -157,6 +165,7 @@ pub async fn Client::disconnect(self : Client) -> Unit {
   put32(req, 0U)
   @async.with_timeout(self.timeout_ms, () => {
     self.tcp.write(Bytes::from_array(req))
+    self.tcp.shutdown_tls()
   })
 }
 
@@ -233,6 +242,27 @@ pub async fn Client::cache(
 }
 
 ///|
+/// Request a larger export and update this connection's bounds after ACK.
+/// Other established clients need a fresh negotiation for new local bounds.
+pub async fn Client::resize(self : Client, size : UInt64) -> Unit {
+  if (self.flags & 512U) == 0U || (self.flags & 2U) != 0U {
+    raise InvalidArgument("export does not advertise writable resize")
+  }
+  if size < self.size || size % self.min_block.to_uint64() != 0UL {
+    raise InvalidArgument(
+      "resize requires an aligned size at least as large as the current export",
+    )
+  }
+  ignore(self.request(8U, 0U, size, 0, b""))
+  self.size = size
+}
+
+///|
+pub fn Client::supports_multi_conn(self : Client) -> Bool {
+  (self.flags & 256U) != 0U
+}
+
+///|
 async fn Client::request(
   self : Client,
   command : UInt32,
@@ -245,6 +275,7 @@ async fn Client::request(
     raise InvalidArgument("client is closed or already in use")
   }
   if command != 3U &&
+    command != 8U &&
     (
       length <= 0 ||
       length.reinterpret_as_uint() > self.max_block ||
@@ -296,7 +327,11 @@ async fn Client::request_exchange(
     return structured_command(self.tcp, header, self.cookie, offset, length)
   }
   if get32(header, 0) != 0x67446698U || get64(header, 8) != self.cookie {
-    if command == 1U || command == 3U || command == 4U || command == 6U {
+    if command == 1U ||
+      command == 3U ||
+      command == 4U ||
+      command == 6U ||
+      command == 8U {
       raise OutcomeUnknown("invalid response to modifying request")
     }
     raise Protocol("invalid reply header or cookie")
@@ -317,7 +352,11 @@ fn request_error(error : Error, command : UInt32) -> Error {
   if error is Server(_) {
     return error
   }
-  if command == 1U || command == 3U || command == 4U || command == 6U {
+  if command == 1U ||
+    command == 3U ||
+    command == 4U ||
+    command == 6U ||
+    command == 8U {
     OutcomeUnknown("connection lost after request: \{error}")
   } else {
     error

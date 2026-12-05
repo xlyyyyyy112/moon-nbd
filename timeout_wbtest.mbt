@@ -29,7 +29,7 @@ async test "write timeout reports unknown outcome and closes session" {
   negotiation_peer(
     tcp => {
       send_test_export(tcp)
-      option_reply(tcp, 7U, 1U, b"")
+      option_reply(Wire::new(tcp), 7U, 1U, b"")
       let request = tcp.read_exactly(28)
       assert_eq(get16(request, 6), 1U)
       assert_eq(tcp.read_exactly(1), b"x")
@@ -59,7 +59,7 @@ async test "wrong write cookie reports unknown outcome" {
   negotiation_peer(
     tcp => {
       send_test_export(tcp)
-      option_reply(tcp, 7U, 1U, b"")
+      option_reply(Wire::new(tcp), 7U, 1U, b"")
       let req = tcp.read_exactly(28)
       ignore(tcp.read_exactly(1))
       let response : Array[Byte] = []
@@ -86,7 +86,7 @@ async test "one read timeout covers both header and payload" {
   negotiation_peer(
     tcp => {
       send_test_export(tcp)
-      option_reply(tcp, 7U, 1U, b"")
+      option_reply(Wire::new(tcp), 7U, 1U, b"")
       let request = tcp.read_exactly(28)
       @async.sleep(250)
       let reply : Array[Byte] = []

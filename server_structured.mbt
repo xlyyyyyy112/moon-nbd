@@ -43,7 +43,7 @@ fn parse_allocation_query(
 
 ///|
 async fn send_structured(
-  tcp : @socket.Tcp,
+  tcp : Wire,
   cookie : UInt64,
   kind : UInt32,
   data : Bytes,

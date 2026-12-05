@@ -23,14 +23,19 @@ pub async fn inspect_export(
   port : Int32,
   name : Bytes,
   timeout_ms~ : Int32 = 30000,
+  tls? : ClientTlsConfig,
 ) -> RemoteExportInfo {
   if port <= 0 || port > 65535 || name.length() > 4096 || timeout_ms <= 0 {
     raise InvalidArgument("invalid port, export name, or timeout")
   }
   @async.with_timeout(timeout_ms, () => {
-    let tcp = @socket.Tcp::connect_to_host(host, port~)
+    let socket = @socket.Tcp::connect_to_host(host, port~)
+    let tcp = Wire::new(socket)
     defer tcp.close()
-    ignore(client_handshake(tcp))
+    ignore(client_handshake(socket))
+    if tls is Some(config) {
+      tcp.upgrade_client(host, config)
+    }
     let body : Array[Byte] = []
     put32(body, name.length().reinterpret_as_uint())
     for byte in name {
@@ -85,14 +90,19 @@ pub async fn list_exports(
   host : String,
   port : Int32,
   timeout_ms~ : Int32 = 30000,
+  tls? : ClientTlsConfig,
 ) -> Array[ExportEntry] {
   if port <= 0 || port > 65535 || timeout_ms <= 0 {
     raise InvalidArgument("invalid port or timeout")
   }
   @async.with_timeout(timeout_ms, () => {
-    let tcp = @socket.Tcp::connect_to_host(host, port~)
+    let socket = @socket.Tcp::connect_to_host(host, port~)
+    let tcp = Wire::new(socket)
     defer tcp.close()
-    ignore(client_handshake(tcp))
+    ignore(client_handshake(socket))
+    if tls is Some(config) {
+      tcp.upgrade_client(host, config)
+    }
     send_option(tcp, 3U, b"")
     let exports : Array[ExportEntry] = []
     let mut total = 0U

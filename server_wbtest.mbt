@@ -171,11 +171,11 @@ async test "metadata context is not reused for a different export alias" {
       )
       defer tcp.close()
       let no_zeroes = client_handshake(tcp)
-      negotiate_structured(tcp)
-      let context = negotiate_allocation(tcp, b"named")
-      let info = negotiate_go(tcp, b"", no_zeroes)
+      negotiate_structured(Wire::new(tcp))
+      let context = negotiate_allocation(Wire::new(tcp), b"named")
+      let info = negotiate_go(Wire::new(tcp), b"", no_zeroes)
       let client : Client = {
-        tcp,
+        tcp: Wire::new(tcp),
         size: info.size,
         flags: info.flags,
         min_block: info.min_block,

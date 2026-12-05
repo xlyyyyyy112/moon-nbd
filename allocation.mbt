@@ -80,7 +80,7 @@ pub async fn Client::allocation_summary(
 }
 
 ///|
-async fn negotiate_allocation(tcp : @socket.Tcp, name : Bytes) -> UInt32 {
+async fn negotiate_allocation(tcp : Wire, name : Bytes) -> UInt32 {
   let body : Array[Byte] = []
   put32(body, name.length().reinterpret_as_uint())
   for b in name {

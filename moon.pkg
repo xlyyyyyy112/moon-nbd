@@ -1,6 +1,7 @@
 import {
   "moonbitlang/async",
   "moonbitlang/async/socket",
+  "moonbitlang/async/tls",
   "moonbitlang/async/fs",
 }
 

@@ -24,22 +24,22 @@ async test "allocation scan follows partial block status replies" {
         tcp.write(Bytes::from_array(greeting))
         ignore(tcp.read_exactly(4))
         ignore(read_option(tcp, 8U))
-        option_reply(tcp, 8U, 1U, b"")
+        option_reply(Wire::new(tcp), 8U, 1U, b"")
         ignore(read_option(tcp, 10U))
         let context : Array[Byte] = []
         put32(context, 11U)
         for b in b"base:allocation" {
           context.push(b)
         }
-        option_reply(tcp, 10U, 4U, Bytes::from_array(context))
-        option_reply(tcp, 10U, 1U, b"")
+        option_reply(Wire::new(tcp), 10U, 4U, Bytes::from_array(context))
+        option_reply(Wire::new(tcp), 10U, 1U, b"")
         ignore(read_option(tcp, 7U))
         let info : Array[Byte] = []
         put16(info, 0U)
         put64(info, 16UL)
         put16(info, 1U)
-        option_reply(tcp, 7U, 3U, Bytes::from_array(info))
-        option_reply(tcp, 7U, 1U, b"")
+        option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(info))
+        option_reply(Wire::new(tcp), 7U, 1U, b"")
         for i in 0..<2 {
           let req = tcp.read_exactly(28)
           assert_eq(get16(req, 6), 7U)

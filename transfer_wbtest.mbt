@@ -13,8 +13,8 @@ async test "byte reads round unaligned ranges to bounded server blocks" {
       put32(block, 512U)
       put32(block, 4096U)
       put32(block, 32768U)
-      option_reply(tcp, 7U, 3U, Bytes::from_array(block))
-      option_reply(tcp, 7U, 1U, b"")
+      option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(block))
+      option_reply(Wire::new(tcp), 7U, 1U, b"")
       while true {
         let request = tcp.read_exactly(28)
         let command = get16(request, 6)

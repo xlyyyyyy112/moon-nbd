@@ -4,7 +4,7 @@
 
 MoonNBD 是用 MoonBit 编写的网络块设备（NBD）客户端与服务端。客户端可以访问远端镜像、读取和修改数据、复制镜像、比较差异及检查数据完整性；服务端可以将内存或本地普通文件作为镜像导出，并与 QEMU 互通。
 
-Mooncakes 模块版本为 `xlyyyyyy112/moon-nbd@0.1.2`。当前支持 native 后端和 TCP，每条连接一次只处理一个请求。项目不支持 TLS、身份认证、同一连接上的并发请求或旧式握手。命令行服务端只监听 `127.0.0.1`，不应直接暴露在不可信网络中。
+Mooncakes 已发布版本为 `xlyyyyyy112/moon-nbd@0.1.3`。当前源码的 native 客户端支持要求 TLS 的导出。每条连接按顺序处理请求。同一个内存或文件导出可服务多条连接，文件后端串行化共享请求并在 FLUSH 时刷盘。命令行服务端监听 `127.0.0.1`。
 
 客户端与服务端的能力对应关系、后端差异和暂不支持范围见[功能矩阵](docs/功能矩阵.md)。
 
@@ -68,7 +68,21 @@ moon run --target native cmd/nbd -- verify 127.0.0.1 11091 replacement.raw
 moon run --target native cmd/nbd -- serve demo.raw 11091 --write
 ```
 
-写入、刷盘、TRIM 或写零请求发送后若连接中断，客户端会报告 `OutcomeUnknown`。服务端可能已经执行该操作，调用方应先检查数据，再决定后续处理，不要盲目重试。
+写入、刷盘、TRIM 或写零或扩容请求发送后若连接中断，客户端会报告 `OutcomeUnknown`。服务端可能已经执行该操作，调用方应先检查数据，再决定后续处理，不要盲目重试。
+
+## TLS、扩容与多连接
+
+```sh
+moon run --target native cmd/nbd -- serve demo.raw 11091 --write --max-size 33554432 --tls-cert server-cert.pem --tls-key server-key.pem
+moon run --target native cmd/nbd -- info 127.0.0.1 11091 --tls-ca ca-cert.pem --tls-name localhost
+moon run --target native cmd/nbd -- resize 127.0.0.1 11091 33554432 --tls-ca ca-cert.pem --tls-name localhost
+```
+
+客户端用 `--tls` 选择系统信任根，或用 `--tls-ca` 指定该连接的 PEM 信任根。默认核对连接地址对应的证书名，`--tls-name` 可指定预期服务器名。Linux / WSL 上，配置证书的服务端要求 STARTTLS，并使用固定版本 `moonbitlang/async` 的 OpenSSL 入口。
+
+服务端按 NBD 的实验性 RESIZE 扩展处理命令 8。扩容必须显式启用并设置上限，新增区间读回零，原数据保留。发起扩容的客户端收到成功确认后更新容量，其他已经连接的 MoonNBD 客户端需重新连接以获取新边界。扩容回复丢失时，重新查询容量。
+
+在 Linux 或 WSL 安装 `qemu-utils` 和 `openssl`，构建 CLI 后运行 `python3 -B scripts/tls-resize-interop.py`。该脚本验证双方通过 STARTTLS 互读、错误服务器名与明文连接被拒绝、容量变化和跨连接写入可见性。已在 QEMU 8.2.2 上通过。
 
 ## 命令行参考
 

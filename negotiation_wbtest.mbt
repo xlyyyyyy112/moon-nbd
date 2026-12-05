@@ -30,7 +30,7 @@ async fn send_test_export(tcp : @socket.Tcp) -> Unit {
   put16(info, 0U)
   put64(info, 65536UL)
   put16(info, 1U)
-  option_reply(tcp, 7U, 3U, Bytes::from_array(info))
+  option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(info))
 }
 
 ///|
@@ -43,8 +43,8 @@ async test "GO block constraints reject misaligned requests before sending" {
       put32(block, 512U)
       put32(block, 4096U)
       put32(block, 32768U)
-      option_reply(tcp, 7U, 3U, Bytes::from_array(block))
-      option_reply(tcp, 7U, 1U, b"")
+      option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(block))
+      option_reply(Wire::new(tcp), 7U, 1U, b"")
     },
     port => {
       let client = Client::connect("127.0.0.1", port, b"")
@@ -65,7 +65,7 @@ async test "GO block constraints reject misaligned requests before sending" {
 async test "GO unsupported falls back to export name" {
   negotiation_peer(
     tcp => {
-      option_reply(tcp, 7U, 0x80000001U, b"")
+      option_reply(Wire::new(tcp), 7U, 0x80000001U, b"")
       let fallback = tcp.read_exactly(16)
       assert_eq(get32(fallback, 8), 1U)
       assert_eq(get32(fallback, 12), 0U)
@@ -93,7 +93,7 @@ async test "GO rejects invalid advertised block sizes" {
       put32(block, 3U)
       put32(block, 4096U)
       put32(block, 32768U)
-      option_reply(tcp, 7U, 3U, Bytes::from_array(block))
+      option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(block))
     },
     port => {
       try Client::connect("127.0.0.1", port, b"") catch {
@@ -120,8 +120,8 @@ async test "GO accepts an unlimited maximum and rounds odd maxima down" {
         put32(block, 512U)
         put32(block, 4096U)
         put32(block, advertised_max)
-        option_reply(tcp, 7U, 3U, Bytes::from_array(block))
-        option_reply(tcp, 7U, 1U, b"")
+        option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(block))
+        option_reply(Wire::new(tcp), 7U, 1U, b"")
       },
       port => {
         let client = Client::connect("127.0.0.1", port, b"")

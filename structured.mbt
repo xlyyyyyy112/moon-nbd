@@ -1,5 +1,5 @@
 ///|
-async fn negotiate_structured(tcp : @socket.Tcp) -> Unit {
+async fn negotiate_structured(tcp : Wire) -> Unit {
   send_option(tcp, 8U, b"")
   let header = tcp.read_exactly(20)
   if get64(header, 0) != 0x0003e889045565a9UL || get32(header, 8) != 8U {
@@ -21,7 +21,7 @@ async fn negotiate_structured(tcp : @socket.Tcp) -> Unit {
 
 ///|
 async fn structured_command(
-  tcp : @socket.Tcp,
+  tcp : Wire,
   header : Bytes,
   cookie : UInt64,
   offset : UInt64,
@@ -49,7 +49,7 @@ async fn structured_command(
 ///|
 /// Assemble out-of-order chunks, rejecting overlaps and incomplete replies.
 async fn read_structured(
-  tcp : @socket.Tcp,
+  tcp : Wire,
   first : Bytes,
   cookie : UInt64,
   start : UInt64,

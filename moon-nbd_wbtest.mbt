@@ -35,8 +35,8 @@ async test "client reads and writes against a fragmented fake server" {
         put16(info, 0U)
         put64(info, 1024UL)
         put16(info, 5U)
-        option_reply(tcp, 7U, 3U, Bytes::from_array(info))
-        option_reply(tcp, 7U, 1U, b"")
+        option_reply(Wire::new(tcp), 7U, 3U, Bytes::from_array(info))
+        option_reply(Wire::new(tcp), 7U, 1U, b"")
         for command in [0U, 1U, 3U] {
           let req = tcp.read_exactly(28)
           assert_eq(get32(req, 0), 0x25609513U)

@@ -4,7 +4,7 @@ pub struct MemoryExport {
   priv data : Array[Byte]
   priv read_only : Bool
   priv name : Bytes
-  priv mut busy : Bool
+  priv max_size : Int32?
 }
 
 ///|
@@ -12,11 +12,15 @@ pub fn MemoryExport::new(
   size : Int32,
   read_only~ : Bool = false,
   name~ : Bytes = b"",
+  max_size? : Int32,
 ) -> MemoryExport raise {
   if size < 0 || size > 67108864 || name.length() > 4096 {
     raise InvalidArgument("memory export size must be between 0 and 64 MiB")
   }
-  { data: Array::make(size, b'\x00'), read_only, name, busy: false, }
+  if max_size is Some(limit) && (read_only || limit < size || limit > 67108864) {
+    raise InvalidArgument("invalid memory resize limit")
+  }
+  { data: Array::make(size, b'\x00'), read_only, name, max_size, }
 }
 
 ///|
@@ -31,16 +35,13 @@ pub fn MemoryExport::snapshot(self : MemoryExport) -> Bytes {
 
 ///|
 fn MemoryExport::flags(self : MemoryExport) -> UInt32 {
-  if self.read_only {
-    1027U
-  } else {
-    1121U
-  }
+  let base = if self.read_only { 1027U } else { 1121U }
+  base | 256U | (if self.max_size is Some(_) { 512U } else { 0U })
 }
 
 ///|
 async fn option_reply(
-  tcp : @socket.Tcp,
+  tcp : Wire,
   option : UInt32,
   kind : UInt32,
   data : Bytes,
@@ -57,11 +58,7 @@ async fn option_reply(
 }
 
 ///|
-async fn export_info(
-  tcp : @socket.Tcp,
-  option : UInt32,
-  disk : ExportBackend,
-) -> Unit {
+async fn export_info(tcp : Wire, option : UInt32, disk : ExportBackend) -> Unit {
   let info : Array[Byte] = []
   put16(info, 0U)
   put64(info, disk.size())
@@ -96,22 +93,21 @@ fn validate_export_option(data : Bytes, disk : ExportBackend) -> UInt32? {
 pub async fn MemoryExport::serve_connection(
   self : MemoryExport,
   tcp : @socket.Tcp,
+  tls? : ServerTlsConfig,
 ) -> Unit {
-  if self.busy {
-    raise InvalidArgument("export already serving a connection")
-  }
-  self.busy = true
-  defer {
-    self.busy = false
-  }
-  ExportBackend::serve_export(Memory(self), tcp)
+  ExportBackend::serve_export(Memory(self), Wire::new(tcp), tls)
 }
 
 ///|
 async fn ExportBackend::serve_export(
   self : ExportBackend,
-  tcp : @socket.Tcp,
+  tcp : Wire,
+  tls : ServerTlsConfig?,
 ) -> Unit {
+  if tls is Some(_) && !tls_server_supported() {
+    raise InvalidArgument("native TLS server requires the OpenSSL backend")
+  }
+  defer tcp.close_tls()
   let greeting : Array[Byte] = []
   put64(greeting, 0x4e42444d41474943UL)
   put64(greeting, 0x49484156454f5054UL)
@@ -136,6 +132,26 @@ async fn ExportBackend::serve_export(
       raise Protocol("option payload too large")
     }
     let body = tcp.read_exactly(length.reinterpret_as_int())
+    if option == 5U {
+      if tls is Some(config) {
+        if length != 0U || tcp.tls is Some(_) {
+          option_reply(tcp, option, 0x80000003U, b"")
+        } else {
+          option_reply(tcp, option, 1U, b"")
+          tcp.upgrade_server(config)
+        }
+      } else {
+        option_reply(tcp, option, 0x80000001U, b"")
+      }
+      continue
+    }
+    if tls is Some(_) && tcp.tls is None && option != 2U {
+      if option == 1U {
+        raise Protocol("TLS required before export selection")
+      }
+      option_reply(tcp, option, 0x80000005U, b"")
+      continue
+    }
     match option {
       1U => {
         if !self.matches_name(body) {
@@ -228,7 +244,7 @@ async fn ExportBackend::serve_export(
 ///|
 async fn ExportBackend::transmit(
   self : ExportBackend,
-  tcp : @socket.Tcp,
+  tcp : Wire,
   structured : Bool,
   allocation : Bool,
 ) -> Unit {
@@ -243,6 +259,7 @@ async fn ExportBackend::transmit(
     let offset = get64(req, 16)
     let length = get32(req, 24)
     if command == 2U {
+      tcp.shutdown_tls()
       return
     }
     // Consume a bounded write payload even when the request will be rejected.
@@ -254,49 +271,16 @@ async fn ExportBackend::transmit(
     } else {
       b""
     }
-    let invalid_range = offset > self.size() ||
-      length.to_uint64() > self.size() - offset
-    let valid_flags = flags == 0U ||
-      (command == 6U && flags == 2U) ||
-      (command == 7U && flags == 8U)
-    let modifies = command == 1U || command == 4U || command == 6U
-    let supported = command == 0U ||
-      command == 1U ||
-      (command == 3U && (self.flags() & 4U) != 0U) ||
-      (command == 4U && (self.flags() & 32U) != 0U) ||
-      (command == 5U && (self.flags() & 1024U) != 0U) ||
-      (command == 6U && (self.flags() & 64U) != 0U) ||
-      (command == 7U && structured && allocation)
-    let error = if !valid_flags ||
-      invalid_range ||
-      (command != 3U && length == 0U) ||
-      (command == 3U && (length != 0U || offset != 0UL)) {
-      22U
-    } else if modifies && (self.flags() & 2U) != 0U {
-      1U
-    } else if !supported {
-      22U
-    } else {
-      0U
-    }
-    if command == 7U && error == 0U {
+    let result = self.checked_request(
+      command, flags, offset, length, write_data, structured, allocation,
+    )
+    if command == 7U && result is Ok(_) {
       let status : Array[Byte] = []
       put32(status, 1U)
       put32(status, length)
       put32(status, 0U)
       send_structured(tcp, cookie, 5U, Bytes::from_array(status))
       continue
-    }
-    let result = if error != 0U {
-      Err(error)
-    } else {
-      execute_request(
-        self,
-        command,
-        offset,
-        length.reinterpret_as_int(),
-        write_data,
-      )
     }
     if structured && (command == 0U || command == 7U) {
       match result {

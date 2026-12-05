@@ -11,9 +11,9 @@ pub async fn compare_ranges(Client, Client, UInt64, UInt64, max_ranges? : Int32)
 
 pub async fn copy_differences_to_file(Client, Client, @fs.File, UInt64, UInt64, max_ranges? : Int32) -> RangeCopyStats
 
-pub async fn inspect_export(String, Int32, Bytes, timeout_ms? : Int32) -> RemoteExportInfo
+pub async fn inspect_export(String, Int32, Bytes, timeout_ms? : Int32, tls? : ClientTlsConfig) -> RemoteExportInfo
 
-pub async fn list_exports(String, Int32, timeout_ms? : Int32) -> Array[ExportEntry]
+pub async fn list_exports(String, Int32, timeout_ms? : Int32, tls? : ClientTlsConfig) -> Array[ExportEntry]
 
 // Errors
 pub suberror NbdError {
@@ -81,7 +81,7 @@ pub(all) struct ChunkMismatch {
 }
 
 pub struct Client {
-  size : UInt64
+  mut size : UInt64
   flags : UInt32
   min_block : UInt32
   max_block : UInt32
@@ -93,7 +93,7 @@ pub async fn Client::block_status(Self, UInt64, Int32) -> Array[AllocationExtent
 pub async fn Client::cache(Self, UInt64, Int32) -> Unit
 pub fn Client::close(Self) -> Unit
 pub async fn Client::compare_file(Self, @fs.File, UInt64, UInt64, max_ranges? : Int32) -> FileCompareStats
-pub async fn Client::connect(String, Int32, Bytes, structured? : Bool, allocation? : Bool, timeout_ms? : Int32) -> Self
+pub async fn Client::connect(String, Int32, Bytes, structured? : Bool, allocation? : Bool, timeout_ms? : Int32, tls? : ClientTlsConfig) -> Self
 pub async fn Client::copy_differences_from_file(Self, @fs.File, UInt64, UInt64, max_ranges? : Int32) -> UInt64
 pub async fn Client::copy_file_ranges(Self, @fs.File, RangeSet) -> UInt64
 pub async fn Client::copy_from_file(Self, @fs.File) -> UInt64
@@ -106,7 +106,9 @@ pub async fn Client::flush(Self) -> Unit
 pub fn Client::range_set(Self, Array[ByteRange]) -> RangeSet raise
 pub async fn Client::read_at(Self, UInt64, Int32) -> Bytes
 pub async fn Client::read_bytes(Self, UInt64, Int32) -> Bytes
+pub async fn Client::resize(Self, UInt64) -> Unit
 pub async fn Client::scan_allocation(Self, UInt64, UInt64, max_extents? : Int32) -> Array[AllocationExtent]
+pub fn Client::supports_multi_conn(Self) -> Bool
 pub async fn Client::trim(Self, UInt64, Int32) -> Unit
 pub async fn Client::verify_integrity_manifest(Self, IntegrityManifest, max_mismatches? : Int32) -> Array[ChunkMismatch]
 pub async fn Client::write_at(Self, UInt64, Bytes) -> Unit
@@ -123,6 +125,11 @@ pub(all) struct ClientConfig {
 pub async fn ClientConfig::connect(Self) -> Client
 pub fn ClientConfig::new(String, Int32, Bytes, structured? : Bool, allocation? : Bool, timeout_ms? : Int32) -> Self raise
 pub async fn ClientConfig::read_at_retry(Self, UInt64, Int32, retries? : Int32) -> Bytes
+
+pub(all) struct ClientTlsConfig {
+  ca_file : String?
+  server_name : String?
+}
 
 pub(all) struct Difference {
   offset : UInt64
@@ -143,8 +150,8 @@ pub struct FileExport {
   // private fields
 }
 pub fn FileExport::close(Self) -> Unit
-pub async fn FileExport::open(String, read_only? : Bool, name? : Bytes) -> Self
-pub async fn FileExport::serve_connection(Self, @socket.Tcp) -> Unit
+pub async fn FileExport::open(String, read_only? : Bool, name? : Bytes, max_size? : UInt64) -> Self
+pub async fn FileExport::serve_connection(Self, @socket.Tcp, tls? : ServerTlsConfig) -> Unit
 pub fn FileExport::size(Self) -> UInt64
 
 pub(all) struct IntegrityManifest {
@@ -158,8 +165,8 @@ pub fn IntegrityManifest::encode(Self) -> Bytes raise
 pub struct MemoryExport {
   // private fields
 }
-pub fn MemoryExport::new(Int32, read_only? : Bool, name? : Bytes) -> Self raise
-pub async fn MemoryExport::serve_connection(Self, @socket.Tcp) -> Unit
+pub fn MemoryExport::new(Int32, read_only? : Bool, name? : Bytes, max_size? : Int32) -> Self raise
+pub async fn MemoryExport::serve_connection(Self, @socket.Tcp, tls? : ServerTlsConfig) -> Unit
 pub fn MemoryExport::size(Self) -> UInt64
 pub fn MemoryExport::snapshot(Self) -> Bytes
 
@@ -184,6 +191,11 @@ pub fn RangeSet::union(Self, Self) -> Self raise
 pub(all) struct RemoteExportInfo {
   size : UInt64
   flags : UInt32
+}
+
+pub(all) struct ServerTlsConfig {
+  certificate_file : String
+  private_key_file : String
 }
 
 pub(all) struct SparseCopyStats {
