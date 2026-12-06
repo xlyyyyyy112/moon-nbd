@@ -32,6 +32,7 @@ def keys(root):
     extensions = root / "extensions.cnf"
     extensions.write_text("subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n")
     run("openssl", "req", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "2",
+        "-addext", "keyUsage=critical,keyCertSign,cRLSign",
         "-subj", "/CN=MoonNBD test CA", "-keyout", ca_key, "-out", ca)
     run("openssl", "req", "-nodes", "-newkey", "rsa:2048", "-subj", "/CN=localhost",
         "-keyout", key, "-out", csr)
@@ -94,6 +95,7 @@ def open_secure(port, ca):
         option(sock, 5)
         assert struct.unpack(">QIII", read_exact(sock, 20)) == (REPLY, 5, 1, 0)
         context = ssl.create_default_context(cafile=ca)
+        context.verify_flags |= ssl.VERIFY_X509_STRICT
         tls = context.wrap_socket(sock, server_hostname="localhost")
     except Exception:
         sock.close()
