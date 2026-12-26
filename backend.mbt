@@ -1,12 +1,12 @@
 ///|
-pub struct FileExport {
-  priv file : @fs.File
-  priv mut export_size : UInt64
-  priv read_only : Bool
-  priv name : Bytes
-  priv mut closed : Bool
-  priv max_size : UInt64?
-  priv request_lock : @async.Mutex
+struct FileExport {
+  file : @fs.File
+  mut export_size : UInt64
+  read_only : Bool
+  name : Bytes
+  mut closed : Bool
+  max_size : UInt64?
+  request_lock : @async.Mutex
 }
 
 ///|

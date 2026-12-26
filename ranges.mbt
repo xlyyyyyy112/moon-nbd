@@ -40,9 +40,9 @@ pub fn ByteRange::intersects(self : ByteRange, other : ByteRange) -> Bool {
 
 ///|
 /// Canonical non-overlapping, non-adjacent ranges with one alignment contract.
-pub struct RangeSet {
-  priv ranges : Array[ByteRange]
-  priv alignment : UInt64
+struct RangeSet {
+  ranges : Array[ByteRange]
+  alignment : UInt64
 }
 
 ///|

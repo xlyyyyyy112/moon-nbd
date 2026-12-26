@@ -21,14 +21,14 @@ priv struct CacheLine {
 /// images. It deliberately keeps the single-request semantics of `Client`;
 /// callers must not use it concurrently. Mutating methods invalidate every
 /// overlapping cache line before sending a request.
-pub struct CachedClient {
-  priv client : Client
-  priv line_size : UInt32
-  priv slots : Array[CacheLine?]
-  priv mut clock : UInt64
-  priv mut hits : UInt64
-  priv mut misses : UInt64
-  priv mut evictions : UInt64
+struct CachedClient {
+  client : Client
+  line_size : UInt32
+  slots : Array[CacheLine?]
+  mut clock : UInt64
+  mut hits : UInt64
+  mut misses : UInt64
+  mut evictions : UInt64
 }
 
 ///|

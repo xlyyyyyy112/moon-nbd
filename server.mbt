@@ -1,10 +1,10 @@
 ///|
 /// An in-memory export. Its data is volatile and is lost when the process exits.
-pub struct MemoryExport {
-  priv data : Array[Byte]
-  priv read_only : Bool
-  priv name : Bytes
-  priv max_size : Int32?
+struct MemoryExport {
+  data : Array[Byte]
+  read_only : Bool
+  name : Bytes
+  max_size : Int32?
 }
 
 ///|

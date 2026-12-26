@@ -58,9 +58,7 @@ pub(all) struct CacheStats {
   entries : Int32
 }
 
-pub struct CachedClient {
-  // private fields
-}
+type CachedClient
 pub fn CachedClient::close(Self) -> Unit
 pub async fn CachedClient::connect(String, Int32, Bytes, Int32, line_size? : Int32, structured? : Bool, timeout_ms? : Int32) -> Self
 pub async fn CachedClient::disconnect(Self) -> Unit
@@ -147,9 +145,7 @@ pub(all) struct FileCompareStats {
   differences : Array[Difference]
 }
 
-pub struct FileExport {
-  // private fields
-}
+type FileExport
 pub fn FileExport::close(Self) -> Unit
 pub async fn FileExport::open(String, read_only? : Bool, name? : Bytes, max_size? : UInt64) -> Self
 pub async fn FileExport::serve_connection(Self, @socket.Tcp, tls? : ServerTlsConfig) -> Unit
@@ -163,9 +159,7 @@ pub(all) struct IntegrityManifest {
 pub fn IntegrityManifest::decode(Bytes) -> Self raise
 pub fn IntegrityManifest::encode(Self) -> Bytes raise
 
-pub struct MemoryExport {
-  // private fields
-}
+type MemoryExport
 pub fn MemoryExport::new(Int32, read_only? : Bool, name? : Bytes, max_size? : Int32) -> Self raise
 pub async fn MemoryExport::serve_connection(Self, @socket.Tcp, tls? : ServerTlsConfig) -> Unit
 pub async fn MemoryExport::serve_oldstyle(Self, @socket.Tcp) -> Unit
@@ -177,9 +171,7 @@ pub(all) struct RangeCopyStats {
   bytes : UInt64
 }
 
-pub struct RangeSet {
-  // private fields
-}
+type RangeSet
 pub fn RangeSet::alignment(Self) -> UInt64
 pub fn RangeSet::contains(Self, UInt64) -> Bool
 pub fn RangeSet::intersection(Self, Self) -> Self raise
