@@ -94,6 +94,7 @@ pub async fn Client::cache(Self, UInt64, Int32) -> Unit
 pub fn Client::close(Self) -> Unit
 pub async fn Client::compare_file(Self, @fs.File, UInt64, UInt64, max_ranges? : Int32) -> FileCompareStats
 pub async fn Client::connect(String, Int32, Bytes, structured? : Bool, allocation? : Bool, timeout_ms? : Int32, tls? : ClientTlsConfig) -> Self
+pub async fn Client::connect_oldstyle(String, Int32, timeout_ms? : Int32) -> Self
 pub async fn Client::copy_differences_from_file(Self, @fs.File, UInt64, UInt64, max_ranges? : Int32) -> UInt64
 pub async fn Client::copy_file_ranges(Self, @fs.File, RangeSet) -> UInt64
 pub async fn Client::copy_from_file(Self, @fs.File) -> UInt64
@@ -167,6 +168,7 @@ pub struct MemoryExport {
 }
 pub fn MemoryExport::new(Int32, read_only? : Bool, name? : Bytes, max_size? : Int32) -> Self raise
 pub async fn MemoryExport::serve_connection(Self, @socket.Tcp, tls? : ServerTlsConfig) -> Unit
+pub async fn MemoryExport::serve_oldstyle(Self, @socket.Tcp) -> Unit
 pub fn MemoryExport::size(Self) -> UInt64
 pub fn MemoryExport::snapshot(Self) -> Bytes
 
