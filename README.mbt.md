@@ -10,7 +10,7 @@ Mooncakes 已发布版本为 `xlyyyyyy112/moon-nbd@0.1.3`。当前源码的 nati
 
 ## 环境准备
 
-需要 MoonBit 0.10.18 或兼容版本、C 编译器，以及 `moonbitlang/async` 依赖。克隆仓库后，在项目根目录执行：
+本地复现使用 moonc 1.0.0-rc3（可用 `moon version --all` 核对）。需要 C 编译器，以及 `moonbitlang/async` 依赖。克隆仓库后，在项目根目录执行：
 
 ```sh
 moon update
